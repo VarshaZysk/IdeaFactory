@@ -1,7 +1,10 @@
 <?php
 
-test('the application returns a successful response', function () {
+use Tests\TestCase;
+
+test('the application redirects to ideas', function () {
+    /** @var TestCase $this */
     $response = $this->get('/');
 
-    $response->assertStatus(200);
+    $response->assertRedirect('/ideas');
 });

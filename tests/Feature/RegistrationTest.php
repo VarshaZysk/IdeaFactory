@@ -1,0 +1,75 @@
+<?php
+
+use App\Models\User;
+use Tests\TestCase;
+
+test('registration page is displayed', function () {
+    /** @var TestCase $this */
+    $response = $this->get('/register');
+
+    $response->assertStatus(200);
+});
+
+test('a user can register successfully', function () {
+    /** @var TestCase $this */
+    $response = $this->post('/register', [
+        'name' => 'Varsha',
+        'email' => 'varsha@example.com',
+        'password' => 'password123',
+    ]);
+
+    $response->assertRedirect(route('idea.index'));
+    $this->assertAuthenticated();
+
+    $this->assertDatabaseHas('users', [
+        'email' => 'varsha@example.com',
+    ]);
+});
+
+test('name is required', function () {
+    /** @var TestCase $this */
+    $response = $this->post('/register', [
+        'name' => '',
+        'email' => 'varsha@example.com',
+        'password' => 'password123',
+    ]);
+
+    $response->assertSessionHasErrors('name');
+});
+
+test('email must be valid', function () {
+    /** @var TestCase $this */
+    $response = $this->post('/register', [
+        'name' => 'Varsha',
+        'email' => 'invalid-email',
+        'password' => 'password123',
+    ]);
+
+    $response->assertSessionHasErrors('email');
+});
+
+test('email must be unique', function () {
+    /** @var TestCase $this */
+    User::factory()->create([
+        'email' => 'varsha@example.com',
+    ]);
+
+    $response = $this->post('/register', [
+        'name' => 'Varsha',
+        'email' => 'varsha@example.com',
+        'password' => 'password123',
+    ]);
+
+    $response->assertSessionHasErrors('email');
+});
+
+test('password must be at least 8 characters', function () {
+    /** @var TestCase $this */
+    $response = $this->post('/register', [
+        'name' => 'Varsha',
+        'email' => 'varsha@example.com',
+        'password' => '123',
+    ]);
+
+    $response->assertSessionHasErrors('password');
+});

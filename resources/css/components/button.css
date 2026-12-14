@@ -1,0 +1,73 @@
+button {
+    cursor: pointer;
+}
+
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    column-gap: calc(var(--spacing) * 2);
+    height: calc(var(--spacing) * 10);
+    padding-inline: calc(var(--spacing) * 5);
+    border-radius: var(--radius-xl);
+    background: var(--color-primary);
+    color: var(--color-primary-foreground);
+    font-size: var(--text-sm);
+    font-weight: var(--font-weight-semibold);
+    transition: background 150ms, box-shadow 150ms, transform 150ms;
+    cursor: pointer;
+}
+
+.btn:hover {
+    background: color-mix(in srgb, white 12%, var(--color-primary));
+    box-shadow: 0 0 24px -6px var(--color-primary);
+    text-decoration: none;
+}
+
+.btn:active {
+    transform: scale(0.98);
+}
+
+.btn:focus-visible {
+    outline: 2px solid var(--color-glow);
+    outline-offset: 2px;
+}
+
+.btn.btn-outlined {
+    background: transparent;
+    border: 1px solid var(--color-border);
+    color: var(--color-foreground);
+}
+
+.btn.btn-outlined:hover {
+    background: var(--color-card-hover);
+    border-color: color-mix(in srgb, var(--color-primary) 50%, var(--color-border));
+    box-shadow: none;
+}
+
+.btn.btn-ghost {
+    background: transparent;
+    color: var(--color-muted-foreground);
+}
+
+.btn.btn-ghost:hover {
+    background: var(--color-card-hover);
+    color: var(--color-foreground);
+    box-shadow: none;
+}
+
+.btn.btn-danger {
+    background: transparent;
+    border: 1px solid color-mix(in srgb, var(--color-danger) 40%, transparent);
+    color: var(--color-danger);
+}
+
+.btn.btn-danger:hover {
+    background: color-mix(in srgb, var(--color-danger) 12%, transparent);
+    box-shadow: none;
+}
+
+.btn.btn-sm {
+    height: calc(var(--spacing) * 8);
+    padding-inline: calc(var(--spacing) * 3);
+}

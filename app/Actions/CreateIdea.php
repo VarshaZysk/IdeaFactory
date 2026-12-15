@@ -2,6 +2,7 @@
 
 namespace App\Actions;
 
+use App\Jobs\GenerateIdeaEmbedding;
 use App\Models\Idea;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
@@ -14,7 +15,7 @@ class CreateIdea
         array $validated,
         ?UploadedFile $image = null
     ): Idea {
-        return DB::transaction(function () use ($user, $validated, $image) {
+        $idea = DB::transaction(function () use ($user, $validated, $image) {
             $steps = $validated['steps'] ?? [];
 
             unset($validated['steps']);
@@ -29,5 +30,11 @@ class CreateIdea
 
             return $idea;
         });
+
+        // Work out the idea's "meaning" after the page has been sent,
+        // so the user never waits for the AI.
+        GenerateIdeaEmbedding::dispatchAfterResponse($idea);
+
+        return $idea;
     }
 }

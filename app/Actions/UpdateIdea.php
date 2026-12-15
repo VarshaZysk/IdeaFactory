@@ -2,6 +2,7 @@
 
 namespace App\Actions;
 
+use App\Jobs\GenerateIdeaEmbedding;
 use App\Models\Idea;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -13,7 +14,7 @@ class UpdateIdea
         Idea $idea,
         ?UploadedFile $image = null
     ): Idea {
-        return DB::transaction(function () use ($attributes, $idea, $image) {
+        $idea = DB::transaction(function () use ($attributes, $idea, $image) {
             $steps = $attributes['steps'] ?? [];
 
             unset($attributes['steps']);
@@ -30,5 +31,12 @@ class UpdateIdea
 
             return $idea;
         });
+
+        // Only ask the AI again when the words changed (or there is no embedding yet).
+        if ($idea->wasChanged(['title', 'description']) || $idea->embedding === null) {
+            GenerateIdeaEmbedding::dispatchAfterResponse($idea);
+        }
+
+        return $idea;
     }
 }

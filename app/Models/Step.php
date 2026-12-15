@@ -12,6 +12,13 @@ class Step extends Model
     /** @use HasFactory<StepFactory> */
     use HasFactory;
 
+    protected function casts(): array
+    {
+        return [
+            'completed' => 'boolean',
+        ];
+    }
+
     public function idea(): BelongsTo
     {
         return $this->belongsTo(Idea::class);

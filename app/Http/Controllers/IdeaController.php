@@ -7,33 +7,67 @@ use App\Actions\UpdateIdea;
 use App\IdeaStatus;
 use App\Models\Idea;
 use App\Models\User;
+use App\Services\IdeaSimilarity;
 use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
+use Throwable;
 
 class IdeaController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request, IdeaSimilarity $similarity)
     {
         /** @var User $user */
         $user = Auth::user();
 
-        $ideas = $user
+        $search = trim((string) $request->query('q', ''));
+
+        $query = $user
             ->ideas()
+            ->withProgress()
             ->when(
                 in_array($request->status, array_column(IdeaStatus::cases(), 'value')),
                 fn ($query) => $query->where('status', $request->status)
             )
-            ->latest()
-            ->get();
+            ->latest();
+
+        $scores = [];
+        $searchFallback = false;
+
+        if ($search === '') {
+            $ideas = $query->get();
+        } else {
+            try {
+                // Search by meaning: one embedding for the search text, then rank.
+                $matches = $similarity->search($query->get(), $search);
+
+                $ideas = $matches->pluck('idea');
+                $scores = $matches->mapWithKeys(fn (array $match) => [
+                    $match['idea']->id => (int) round($match['score'] * 100),
+                ])->all();
+            } catch (Throwable $e) {
+                // AI not available: fall back to plain word matching.
+                report($e);
+
+                $searchFallback = true;
+                $ideas = $query
+                    ->where(fn ($q) => $q
+                        ->where('title', 'like', "%{$search}%")
+                        ->orWhere('description', 'like', "%{$search}%"))
+                    ->get();
+            }
+        }
 
         $statusCounts = Idea::statusCounts($user);
 
         return view('ideas.index', [
             'ideas' => $ideas,
             'statusCounts' => $statusCounts,
+            'search' => $search,
+            'scores' => $scores,
+            'searchFallback' => $searchFallback,
         ]);
     }
 
@@ -69,12 +103,14 @@ class IdeaController extends Controller
         return redirect('/ideas')->with('success', 'Idea created!');
     }
 
-    public function show(Idea $idea)
+    public function show(Idea $idea, IdeaSimilarity $similarity)
     {
         Gate::authorize('workWith', $idea);
 
         return view('ideas.show', [
             'idea' => $idea,
+            // Uses stored embeddings only: no AI call when opening a page.
+            'similarIdeas' => $similarity->similarTo($idea),
         ]);
     }
 
@@ -111,6 +147,21 @@ class IdeaController extends Controller
 
         return redirect('/ideas/'.$idea->id)
             ->with('success', 'Idea updated!');
+    }
+
+    /**
+     * "Flick the switch": mark an idea as completed.
+     * Shown on the idea page when every step is done.
+     */
+    public function complete(Idea $idea)
+    {
+        Gate::authorize('workWith', $idea);
+
+        $idea->update(['status' => IdeaStatus::Completed]);
+
+        return redirect()
+            ->route('idea.show', $idea)
+            ->with('success', 'Idea completed. It is fully lit!');
     }
 
     public function destroy(Idea $idea)

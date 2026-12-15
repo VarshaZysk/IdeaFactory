@@ -84,6 +84,51 @@
                 </div>
             </div>
 
+            {{-- Search by meaning --}}
+            <form action="/ideas" method="GET" class="mb-6" role="search" data-test="idea-search">
+                @if (request('status'))
+                    <input type="hidden" name="status" value="{{ request('status') }}">
+                @endif
+
+                <label for="q" class="sr-only">Search your ideas by meaning</label>
+
+                <div class="flex gap-2">
+                    <input
+                        type="search"
+                        id="q"
+                        name="q"
+                        value="{{ $search }}"
+                        placeholder="Search by meaning, e.g. &quot;something about cooking&quot;"
+                        class="input"
+                    >
+
+                    <button type="submit" class="btn shrink-0">Search</button>
+                </div>
+
+                <p class="mt-2 text-xs text-muted-foreground">
+                    Finds ideas with the same meaning, even when they use different words.
+                </p>
+            </form>
+
+            @if ($search !== '')
+                <div class="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3 text-sm"
+                    data-test="search-summary">
+                    <span>
+                        @if ($searchFallback)
+                            Meaning search is unavailable right now, so these are plain word matches for
+                        @else
+                            {{ $ideas->count() }} {{ Str::plural('idea', $ideas->count()) }} matching the meaning of
+                        @endif
+                        <span class="font-semibold text-glow">"{{ $search }}"</span>
+                    </span>
+
+                    <a href="{{ request('status') ? '/ideas?status='.request('status') : '/ideas' }}"
+                        class="text-muted-foreground transition hover:text-foreground">
+                        Clear search
+                    </a>
+                </div>
+            @endif
+
             {{-- Create idea --}}
             <button
                 type="button"
@@ -103,11 +148,6 @@
             {{-- Idea cards --}}
             <div class="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
                 @forelse ($ideas as $idea)
-                    @php
-                        $stepsTotal = $idea->steps->count();
-                        $stepsDone = $idea->steps->where('completed', true)->count();
-                    @endphp
-
                     <x-card href="{{ route('idea.show', $idea) }}"
                         class="group flex flex-col transition duration-200 hover:-translate-y-1 hover:border-primary/50 hover:bg-card-hover">
 
@@ -121,8 +161,15 @@
                             </div>
                         @endif
 
-                        <div class="mb-3">
+                        <div class="mb-3 flex items-center justify-between gap-2">
                             <x-idea-status :status="$idea->status" />
+
+                            @isset($scores[$idea->id])
+                                <span class="rounded-full border border-primary/50 px-2 py-0.5 text-xs font-semibold text-glow"
+                                    data-test="match-score">
+                                    {{ $scores[$idea->id] }}% match
+                                </span>
+                            @endisset
                         </div>
 
                         <h3 class="text-lg font-semibold transition group-hover:text-primary">
@@ -135,16 +182,41 @@
                                 : 'No description added yet.' }}
                         </p>
 
-                        @if ($stepsTotal > 0)
-                            <div class="mt-4">
+                        {{-- Progress + next step (counts come from withProgress(), no step rows loaded) --}}
+                        @if ($idea->steps_count > 0)
+                            <div class="mt-4" data-test="idea-progress">
                                 <div class="mb-1.5 flex justify-between text-xs text-muted-foreground">
-                                    <span>Steps</span>
-                                    <span>{{ $stepsDone }}/{{ $stepsTotal }}</span>
+                                    <span>{{ $idea->completed_steps_count }}/{{ $idea->steps_count }} steps</span>
+                                    <span class="font-semibold {{ $idea->progress === 100 ? 'text-glow' : 'text-foreground' }}">{{ $idea->progress }}%</span>
                                 </div>
-                                <div class="h-1.5 overflow-hidden rounded-full bg-border">
-                                    <div class="h-full rounded-full bg-primary" style="width: {{ round($stepsDone / $stepsTotal * 100) }}%"></div>
+
+                                <div class="h-1.5 overflow-hidden rounded-full bg-border"
+                                    role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $idea->progress }}"
+                                    aria-label="{{ $idea->title }} progress">
+                                    <div class="h-full rounded-full bg-primary {{ $idea->progress === 100 ? 'glow' : '' }}"
+                                        style="width: {{ $idea->progress }}%"></div>
                                 </div>
+
+                                @if ($idea->nextStep)
+                                    <p class="mt-3 flex items-start gap-2 text-sm" data-test="idea-next-step">
+                                        <span class="shrink-0 rounded-full bg-primary/15 px-2 py-0.5 text-xs font-semibold text-glow">Up next</span>
+                                        <span class="line-clamp-1 text-foreground">{{ $idea->nextStep->description }}</span>
+                                    </p>
+                                @elseif ($idea->status === \App\IdeaStatus::Completed)
+                                    <p class="mt-3 text-sm font-medium text-glow" data-test="idea-next-step">
+                                        All steps done. This idea is fully lit.
+                                    </p>
+                                @else
+                                    <p class="mt-3 flex items-start gap-2 text-sm" data-test="idea-next-step">
+                                        <span class="shrink-0 rounded-full border border-primary/60 px-2 py-0.5 text-xs font-semibold text-glow">Ready</span>
+                                        <span class="text-foreground">All steps done. Ready to mark as completed.</span>
+                                    </p>
+                                @endif
                             </div>
+                        @else
+                            <p class="mt-4 text-sm text-muted-foreground" data-test="idea-next-step">
+                                No steps yet. Add one to start making progress.
+                            </p>
                         @endif
 
                         <div class="mt-5 flex items-center justify-between border-t border-border pt-4">
@@ -158,17 +230,27 @@
                         </div>
                     </x-card>
                 @empty
-                    <div class="col-span-full rounded-2xl border border-dashed border-border px-6 py-16 text-center">
-                        <x-logo size="lg" class="mx-auto opacity-60" />
+                    @if ($search !== '')
+                        <div class="col-span-full rounded-2xl border border-dashed border-border px-6 py-16 text-center">
+                            <h3 class="font-display text-2xl font-semibold">Nothing close to that</h3>
 
-                        <h3 class="mt-6 font-display text-2xl font-semibold">
-                            The room is dark
-                        </h3>
+                            <p class="mt-2 text-sm text-muted-foreground">
+                                No idea matches the meaning of "{{ $search }}". Try describing it differently.
+                            </p>
+                        </div>
+                    @else
+                        <div class="col-span-full rounded-2xl border border-dashed border-border px-6 py-16 text-center">
+                            <x-logo size="lg" class="mx-auto opacity-60" />
 
-                        <p class="mt-2 text-sm text-muted-foreground">
-                            Add your first idea and switch on the light.
-                        </p>
-                    </div>
+                            <h3 class="mt-6 font-display text-2xl font-semibold">
+                                The room is dark
+                            </h3>
+
+                            <p class="mt-2 text-sm text-muted-foreground">
+                                Add your first idea and switch on the light.
+                            </p>
+                        </div>
+                    @endif
                 @endforelse
             </div>
         </section>

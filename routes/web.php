@@ -5,6 +5,7 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RegisteredUserController;
 use App\Http\Controllers\SessionsController;
 use App\Http\Controllers\StepController;
+use App\Http\Controllers\StepSuggestionController;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/ideas');
@@ -34,6 +35,18 @@ Route::get('/ideas/{idea}', [IdeaController::class, 'show'])
 
 Route::patch('/ideas/{idea}', [IdeaController::class, 'update'])
     ->middleware('auth');
+
+Route::patch('/ideas/{idea}/complete', [IdeaController::class, 'complete'])
+    ->middleware('auth')
+    ->name('idea.complete');
+
+Route::post('/ideas/{idea}/step-suggestions', [StepSuggestionController::class, 'store'])
+    ->middleware('auth')
+    ->name('step-suggestions.store');
+
+Route::post('/ideas/{idea}/steps', [StepController::class, 'store'])
+    ->middleware('auth')
+    ->name('step.store');
 
 Route::patch('/steps/{step}', [StepController::class, 'update'])
     ->middleware('auth')

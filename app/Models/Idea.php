@@ -5,11 +5,14 @@ namespace App\Models;
 use App\IdeaStatus;
 use Database\Factories\IdeaFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
@@ -30,7 +33,23 @@ class Idea extends Model
         return [
             'links' => 'array',
             'status' => IdeaStatus::class,
+            'embedding' => 'array',
         ];
+    }
+
+    /**
+     * The embedding is hundreds of numbers: keep it out of arrays and JSON.
+     */
+    protected $hidden = [
+        'embedding',
+    ];
+
+    /**
+     * The text whose meaning we turn into an embedding.
+     */
+    public function embeddingText(): string
+    {
+        return trim($this->title."\n\n".($this->description ?? ''));
     }
 
     /**
@@ -49,7 +68,54 @@ class Idea extends Model
 
     public function steps(): HasMany
     {
-        return $this->hasMany(Step::class);
+        return $this->hasMany(Step::class)->orderBy('id');
+    }
+
+    /**
+     * The first step (lowest id) that is not completed yet.
+     * "Has one of many": one row picked from the steps list, in SQL.
+     * Usage: $idea->nextStep   (null when there are no open steps)
+     */
+    public function nextStep(): HasOne
+    {
+        return $this->hasOne(Step::class)->ofMany(
+            ['id' => 'min'],
+            fn (Builder $query) => $query->where('completed', false),
+        );
+    }
+
+    /**
+     * Load everything the progress UI needs, without loading every step:
+     * steps_count, completed_steps_count and the nextStep relation.
+     * Usage: $user->ideas()->withProgress()->get()
+     */
+    #[Scope]
+    protected function withProgress(Builder $query): void
+    {
+        $query
+            ->withCount([
+                'steps',
+                'steps as completed_steps_count' => fn (Builder $query) => $query->where('completed', true),
+            ])
+            ->with('nextStep');
+    }
+
+    /**
+     * Percentage of completed steps, 0 to 100.
+     * Uses the counts from withProgress() when they were loaded,
+     * otherwise falls back to two small count queries.
+     * Usage: $idea->progress
+     */
+    protected function progress(): Attribute
+    {
+        return Attribute::make(
+            get: function (): int {
+                $total = $this->steps_count ?? $this->steps()->count();
+                $done = $this->completed_steps_count ?? $this->steps()->where('completed', true)->count();
+
+                return $total > 0 ? (int) round($done / $total * 100) : 0;
+            },
+        );
     }
 
     public function user(): BelongsTo

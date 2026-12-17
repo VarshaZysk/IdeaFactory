@@ -129,21 +129,41 @@
                 </div>
             @endif
 
-            {{-- Create idea --}}
-            <button
-                type="button"
-                data-test="create-idea-button"
-                @click="$dispatch('open-modal', 'create-idea')"
-                class="group mb-6 flex w-full items-center gap-5 rounded-2xl border border-dashed border-border bg-card/50 p-6 text-left transition hover:border-primary/60 hover:bg-card"
-            >
-                <span class="flex h-12 w-12 items-center justify-center rounded-xl border border-border text-2xl text-muted-foreground transition group-hover:border-primary group-hover:text-primary">
-                    +
-                </span>
-                <span>
-                    <span class="block text-lg font-semibold">New idea</span>
-                    <span class="block text-sm text-muted-foreground">What's the spark? Catch it before it fades.</span>
-                </span>
-            </button>
+            {{-- Create idea: type it, or speak it --}}
+            <div class="mb-6 grid gap-4 md:grid-cols-3">
+                <button
+                    type="button"
+                    data-test="create-idea-button"
+                    @click="$dispatch('open-modal', 'create-idea')"
+                    class="group flex w-full items-center gap-5 rounded-2xl border border-dashed border-border bg-card/50 p-6 text-left transition hover:border-primary/60 hover:bg-card md:col-span-2"
+                >
+                    <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-border text-2xl text-muted-foreground transition group-hover:border-primary group-hover:text-primary">
+                        +
+                    </span>
+                    <span>
+                        <span class="block text-lg font-semibold">New idea</span>
+                        <span class="block text-sm text-muted-foreground">What's the spark? Catch it before it fades.</span>
+                    </span>
+                </button>
+
+                <button
+                    type="button"
+                    data-test="speak-idea-button"
+                    @click="$dispatch('open-modal', 'voice-idea')"
+                    class="group flex w-full items-center gap-5 rounded-2xl border border-dashed border-primary/40 bg-primary/5 p-6 text-left transition hover:border-primary hover:bg-primary/10"
+                >
+                    <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-primary/50 text-primary transition group-hover:bg-primary group-hover:text-primary-foreground">
+                        <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <rect x="9" y="2" width="6" height="12" rx="3" />
+                            <path d="M5 10a7 7 0 0 0 14 0M12 17v4M8 21h8" />
+                        </svg>
+                    </span>
+                    <span>
+                        <span class="block text-lg font-semibold">Speak an idea</span>
+                        <span class="block text-sm text-muted-foreground">Talk. AI turns it into a plan.</span>
+                    </span>
+                </button>
+            </div>
 
             {{-- Idea cards --}}
             <div class="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
@@ -220,8 +240,10 @@
                         @endif
 
                         <div class="mt-5 flex items-center justify-between border-t border-border pt-4">
-                            <span class="text-xs text-muted-foreground">
+                            <span class="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                                 {{ $idea->created_at->format('M d, Y') }}
+
+                                <x-due-date :date="$idea->due_on" :done="$idea->status === \App\IdeaStatus::Completed" />
                             </span>
 
                             <span class="text-sm font-medium text-primary transition group-hover:translate-x-1">
@@ -257,6 +279,10 @@
 
         {{-- Reusable idea modal --}}
         <x-ideas.modal />
+
+        
+        {{-- "Speak an idea" --}}
+        <x-ideas.voice-modal />
 
     </div>
 </x-layouts.layout>

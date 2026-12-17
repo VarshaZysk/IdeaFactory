@@ -14,6 +14,11 @@
         // Every step is done, but the user hasn't marked the idea as completed yet.
         $readyToComplete = $stepsTotal > 0 && $stepsDone === $stepsTotal && ! $isCompleted;
 
+        // The steps handed to Alpine so ticking can update the page without a reload.
+        $stepsForAlpine = $idea->steps
+            ->map(fn ($step) => ['id' => $step->id, 'completed' => (bool) $step->completed])
+            ->values();
+
         $stepsMessage = match (true) {
             $stepsTotal === 0 => null,
             $stepsDone === 0 => 'Flick the switch: start with step one.',
@@ -68,6 +73,8 @@
         <div class="flex flex-wrap items-center gap-3">
             <x-idea-status :status="$idea->status" />
 
+                <x-due-date :date="$idea->due_on" :done="$idea->status === \App\IdeaStatus::Completed" />
+
             <span class="text-sm text-muted-foreground">
                 Updated {{ $idea->updated_at->diffForHumans() }}
             </span>
@@ -85,24 +92,36 @@
             </div>
         @endif
 
-        {{-- Actionable steps --}}
+        {{-- Actionable steps: ticking a box saves in the background (no page reload) --}}
         @if ($stepsTotal > 0)
-            <section class="mt-10 rounded-3xl border border-border bg-card p-6 md:p-8">
+            <section class="mt-10 rounded-3xl border border-border bg-card p-6 md:p-8"
+                x-data="stepTracker({
+                    steps: @js($stepsForAlpine),
+                    ideaCompleted: @js($isCompleted),
+                    csrfToken: @js(csrf_token()),
+                })">
                 <div class="flex flex-wrap items-end justify-between gap-2">
                     <h2 class="font-display text-2xl font-semibold">Actionable steps</h2>
-                    <span class="font-display text-2xl font-semibold text-glow">{{ $stepsPercent }}%</span>
+                    <span class="font-display text-2xl font-semibold text-glow" x-text="percent + '%'">{{ $stepsPercent }}%</span>
                 </div>
 
                 <div class="mt-4 h-2.5 overflow-hidden rounded-full bg-border">
-                    <div class="h-full rounded-full bg-primary glow transition-all" style="width: {{ $stepsPercent }}%"></div>
+                    <div class="h-full rounded-full bg-primary glow transition-all duration-300"
+                        style="width: {{ $stepsPercent }}%" :style="{ width: percent + '%' }"></div>
                 </div>
 
-                <p class="mt-3 text-sm text-muted-foreground">{{ $stepsMessage }}</p>
+                <p class="mt-3 text-sm text-muted-foreground" x-text="message">{{ $stepsMessage }}</p>
 
-                {{-- Nudge: all steps done, but the idea is not marked completed yet --}}
-                @if ($readyToComplete)
+                {{-- Shown if saving a tick fails (the tick is undone) --}}
+                <p class="mt-3 rounded-xl border border-danger/40 bg-danger/10 px-4 py-2 text-sm text-danger"
+                    x-show="error" x-text="error" style="display: none" data-test="step-error"></p>
+
+                {{-- Nudge: all steps done, but the idea is not marked completed yet.
+                     Always in the page for unfinished ideas; Alpine shows it the moment the last box is ticked. --}}
+                @unless ($isCompleted)
                     <div class="mt-5 flex flex-col gap-3 rounded-2xl border border-primary/40 bg-primary/10 p-4 sm:flex-row sm:items-center sm:justify-between"
-                        data-test="ready-to-complete">
+                        data-test="ready-to-complete" data-ready="{{ $readyToComplete ? 'yes' : 'no' }}"
+                        x-show="ready" x-transition @unless ($readyToComplete) style="display: none" @endunless>
                         <p class="text-sm">
                             <span class="font-semibold text-glow">All steps done.</span>
                             Mark this idea as completed?
@@ -117,35 +136,33 @@
                             </button>
                         </form>
                     </div>
-                @endif
+                @endunless
 
                 <ul class="mt-6 space-y-2">
                     @foreach ($idea->steps as $step)
                         <li>
-                            <form action="{{ route('step.update', $step) }}" method="POST"
-                                class="flex items-center gap-3 rounded-xl border border-transparent px-3 py-2.5 transition hover:border-border hover:bg-background/50">
-                                @csrf
-                                @method('PATCH')
-
+                            <label class="flex cursor-pointer items-center gap-3 rounded-xl border border-transparent px-3 py-2.5 transition hover:border-border hover:bg-background/50">
                                 <input
                                     type="checkbox"
-                                    onchange="this.form.submit()"
                                     {{ $step->completed ? 'checked' : '' }}
+                                    :checked="isDone({{ $step->id }})"
+                                    @change="toggle({{ $step->id }})"
                                     class="h-5 w-5 cursor-pointer rounded accent-primary"
                                     aria-label="Toggle step: {{ $step->description }}"
+                                    data-test="step-checkbox"
                                 >
 
-                                <span class="{{ $step->completed ? 'text-muted-foreground line-through' : 'text-foreground' }}">
+                                <span :class="isDone({{ $step->id }}) ? 'text-muted-foreground line-through' : 'text-foreground'">
                                     {{ $step->description }}
                                 </span>
 
-                                @if ($nextStep && $nextStep->is($step))
-                                    <span class="ml-auto shrink-0 rounded-full bg-primary/15 px-2 py-0.5 text-xs font-semibold text-glow"
-                                        data-test="next-step-badge">
-                                        Up next
-                                    </span>
-                                @endif
-                            </form>
+                                <span class="ml-auto shrink-0 rounded-full bg-primary/15 px-2 py-0.5 text-xs font-semibold text-glow"
+                                    x-show="nextId === {{ $step->id }}"
+                                    @unless ($nextStep && $nextStep->is($step)) style="display: none" @endunless
+                                    data-test="next-step-badge" data-next="{{ $nextStep && $nextStep->is($step) ? 'yes' : 'no' }}">
+                                    Up next
+                                </span>
+                            </label>
                         </li>
                     @endforeach
                 </ul>
@@ -220,31 +237,31 @@
             @enderror
         </section>
 
-                {{-- Similar ideas: found by meaning, using the stored embeddings --}}
-                @if ($similarIdeas->isNotEmpty())
-                <section class="mt-8" data-test="similar-ideas">
-                    <h2 class="font-display text-2xl font-semibold">Similar ideas</h2>
-                    <p class="mt-1 text-sm text-muted-foreground">
-                        These mean nearly the same thing. Maybe merge them, or build on one?
-                    </p>
-    
-                    <div class="mt-4 space-y-2">
-                        @foreach ($similarIdeas as $match)
-                            <a href="{{ route('idea.show', $match['idea']) }}"
-                                class="flex items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 transition hover:border-primary/50">
-                                <span class="flex min-w-0 items-center gap-3">
-                                    <x-idea-status :status="$match['idea']->status" />
-                                    <span class="truncate font-medium">{{ $match['idea']->title }}</span>
-                                </span>
-    
-                                <span class="shrink-0 text-sm font-semibold text-glow">
-                                    {{ (int) round($match['score'] * 100) }}% match
-                                </span>
-                            </a>
-                        @endforeach
-                    </div>
-                </section>
-            @endif
+        {{-- Similar ideas: found by meaning, using the stored embeddings --}}
+        @if ($similarIdeas->isNotEmpty())
+            <section class="mt-8" data-test="similar-ideas">
+                <h2 class="font-display text-2xl font-semibold">Similar ideas</h2>
+                <p class="mt-1 text-sm text-muted-foreground">
+                    These mean nearly the same thing. Maybe merge them, or build on one?
+                </p>
+
+                <div class="mt-4 space-y-2">
+                    @foreach ($similarIdeas as $match)
+                        <a href="{{ route('idea.show', $match['idea']) }}"
+                            class="flex items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 transition hover:border-primary/50">
+                            <span class="flex min-w-0 items-center gap-3">
+                                <x-idea-status :status="$match['idea']->status" />
+                                <span class="truncate font-medium">{{ $match['idea']->title }}</span>
+                            </span>
+
+                            <span class="shrink-0 text-sm font-semibold text-glow">
+                                {{ (int) round($match['score'] * 100) }}% match
+                            </span>
+                        </a>
+                    @endforeach
+                </div>
+            </section>
+        @endif
 
         {{-- Relevant links --}}
         @if ($idea->links && count($idea->links))
@@ -267,5 +284,84 @@
 
     {{-- Reusable idea modal --}}
     <x-ideas.modal :idea="$idea" />
+
+    {{-- Step ticking without a page reload (used by the "Actionable steps" section) --}}
+    <script>
+        document.addEventListener('alpine:init', () => {
+            window.Alpine.data('stepTracker', (config) => ({
+                steps: config.steps,                 // [{ id, completed }], in order
+                ideaCompleted: config.ideaCompleted,
+                error: '',
+
+                get total() {
+                    return this.steps.length;
+                },
+
+                get done() {
+                    return this.steps.filter((step) => step.completed).length;
+                },
+
+                get percent() {
+                    return this.total > 0 ? Math.round((this.done / this.total) * 100) : 0;
+                },
+
+                // Same rule as Idea::nextStep(): the first step that is not done.
+                get nextId() {
+                    const next = this.steps.find((step) => ! step.completed);
+
+                    return next ? next.id : null;
+                },
+
+                get ready() {
+                    return this.total > 0 && this.done === this.total && ! this.ideaCompleted;
+                },
+
+                // Same messages as the PHP at the top of this page.
+                get message() {
+                    const left = this.total - this.done;
+
+                    if (this.done === 0) return 'Flick the switch: start with step one.';
+                    if (left === 0) return this.ideaCompleted ? 'Fully lit. Every step is done.' : 'Every step is done.';
+                    if (left === 1) return 'One step left. Finish strong.';
+
+                    return left + ' steps left until this idea glows.';
+                },
+
+                isDone(id) {
+                    return this.steps.find((step) => step.id === id)?.completed ?? false;
+                },
+
+                async toggle(id) {
+                    const step = this.steps.find((step) => step.id === id);
+                    const previous = step.completed;
+
+                    // 1. Update the page straight away, so it feels instant.
+                    step.completed = ! previous;
+                    this.error = '';
+
+                    // 2. Save it in the background.
+                    try {
+                        const response = await fetch(`/steps/${id}`, {
+                            method: 'PATCH',
+                            headers: {
+                                'Accept': 'application/json',
+                                'Content-Type': 'application/json',
+                                'X-CSRF-TOKEN': config.csrfToken,
+                            },
+                            body: JSON.stringify({ completed: step.completed }),
+                        });
+
+                        if (! response.ok) {
+                            throw new Error(`Saving failed with status ${response.status}`);
+                        }
+                    } catch (e) {
+                        // 3. If saving failed, undo the tick and say so.
+                        step.completed = previous;
+                        this.error = 'Could not save that change. Check your connection and try again.';
+                    }
+                },
+            }));
+        });
+    </script>
 
 </x-layouts.layout>

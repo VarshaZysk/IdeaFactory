@@ -1,7 +1,17 @@
 @props(['name', 'title'])
 
+@php
+    // After a failed save, reopen the form that was sent so its errors are visible.
+    // Only the create and edit forms do this; other modals (like "Speak an idea") stay closed.
+    $reopen = $errors->any() && match ($name) {
+        'create-idea' => old('_method') === null,
+        'edit-idea' => old('_method') === 'PATCH',
+        default => false,
+    };
+@endphp
+
 <div
-    x-data="{ show: {{ $errors->any() && old('_method') === ($name === 'edit-idea' ? 'PATCH' : null) ? 'true' : 'false' }}, name: @js($name) }"
+    x-data="{ show: {{ $reopen ? 'true' : 'false' }}, name: @js($name) }"
     x-show="show"
     @open-modal.window="show = ($event.detail === name)"
     @close-modal.window="show = false"

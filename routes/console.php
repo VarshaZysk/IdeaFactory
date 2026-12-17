@@ -4,6 +4,7 @@ use App\Models\Idea;
 use App\Services\IdeaSimilarity;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
@@ -38,3 +39,16 @@ Artisan::command('ideas:embed {--all : Re-create embeddings for every idea}', fu
     $this->newLine(2);
     $this->info("Done: {$ideas->count()} idea(s) processed.");
 })->purpose('Create embeddings for ideas so they work with meaning search');
+
+
+
+/*
+| Every morning at 9:00 (India time), remind users about ideas that are
+| due today/tomorrow or overdue. The command lives in
+| app/Console/Commands/SendDueDateReminders.php.
+| Run it by hand any time: php artisan ideas:due-reminders
+*/
+Schedule::command('ideas:due-reminders')
+    ->dailyAt('09:00')
+    ->timezone('Asia/Kolkata')
+    ->withoutOverlapping();

@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Throwable;
+use App\Support\DueReminders;
 
 class IdeaController extends Controller
 {
@@ -74,6 +75,7 @@ class IdeaController extends Controller
     public function store(
         Request $request,
         CreateIdea $createIdea,
+        DueReminders $reminders,
         #[CurrentUser] User $user
     ) {
         $validated = $request->validate([
@@ -85,6 +87,7 @@ class IdeaController extends Controller
             'steps' => ['nullable', 'array'],
             'steps.*.description' => ['required', 'string', 'max:255'],
             'steps.*.completed' => ['required', 'boolean'],
+            'due_on' => ['nullable', 'date'],
             'image' => Rule::excludeIf(
                 ! $request->hasFile('image')
             ),
@@ -99,6 +102,10 @@ class IdeaController extends Controller
             $validated,
             $image
         );
+
+        
+        // Due today/tomorrow (or already past)? Remind right away, don't wait for 9 am.
+        $reminders->send($user->id);
 
         return redirect('/ideas')->with('success', 'Idea created!');
     }
@@ -117,7 +124,8 @@ class IdeaController extends Controller
     public function update(
         Request $request,
         Idea $idea,
-        UpdateIdea $updateIdea
+        UpdateIdea $updateIdea,
+        DueReminders $reminders
     ) {
         Gate::authorize('workWith', $idea);
 
@@ -130,6 +138,7 @@ class IdeaController extends Controller
             'steps' => ['nullable', 'array'],
             'steps.*.description' => ['required', 'string', 'max:255'],
             'steps.*.completed' => ['required', 'boolean'],
+            'due_on' => ['nullable', 'date'],
             'image' => Rule::excludeIf(
                 ! $request->hasFile('image')
             ),
@@ -144,6 +153,10 @@ class IdeaController extends Controller
             $idea,
             $image
         );
+
+        
+        // New or changed due date that is close? Remind right away, don't wait for 9 am.
+        $reminders->send($idea->user_id);
 
         return redirect('/ideas/'.$idea->id)
             ->with('success', 'Idea updated!');

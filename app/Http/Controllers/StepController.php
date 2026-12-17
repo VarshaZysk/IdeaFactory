@@ -39,13 +39,27 @@ class StepController extends Controller
             ->with('success', $count === 1 ? '1 step added.' : "{$count} steps added.");
     }
 
-    public function update(Step $step)
+    /**
+     * Tick or untick a step.
+     * The idea page sends the new state as JSON in the background (no reload);
+     * a plain form post without "completed" still just flips it.
+     */
+    public function update(Request $request, Step $step)
     {
         Gate::authorize('workWith', $step->idea);
 
         $step->update([
-            'completed' => ! $step->completed,
+            'completed' => $request->has('completed')
+                ? $request->boolean('completed')
+                : ! $step->completed,
         ]);
+
+        if ($request->wantsJson()) {
+            return response()->json([
+                'id' => $step->id,
+                'completed' => $step->completed,
+            ]);
+        }
 
         return back();
     }

@@ -22,11 +22,37 @@ use Illuminate\Support\Str;
     'status',
     'links',
     'featured_image',
+    'due_on',
 ])]
 class Idea extends Model
 {
     /** @use HasFactory<IdeaFactory> */
     use HasFactory;
+
+
+        /**
+     * If the due date changes, forget old reminders so the new date gets its own.
+     *
+     * This runs AFTER saving and clears the columns straight in the database,
+     * so it works even if this model was loaded before a reminder was sent.
+     */
+        protected static function booted(): void
+        {
+            static::saved(function (self $model) {
+                if ($model->wasChanged('due_on')) {
+                    static::whereKey($model->getKey())->update([
+                        'reminded_due_soon_at' => null,
+                        'reminded_overdue_at' => null,
+                    ]);
+    
+                    // Keep the model in memory in sync with the database.
+                    $model->forceFill([
+                        'reminded_due_soon_at' => null,
+                        'reminded_overdue_at' => null,
+                    ]);
+                }
+            });
+        }
 
     protected function casts(): array
     {
@@ -34,6 +60,9 @@ class Idea extends Model
             'links' => 'array',
             'status' => IdeaStatus::class,
             'embedding' => 'array',
+            'due_on' => 'date',
+            'reminded_due_soon_at' => 'datetime',
+            'reminded_overdue_at' => 'datetime',
         ];
     }
 

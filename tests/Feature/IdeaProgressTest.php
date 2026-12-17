@@ -137,7 +137,13 @@ test('idea page marks the next step', function () {
     $this->actingAs($user)
         ->get('/ideas/'.$idea->id)
         ->assertOk()
-        ->assertSeeInOrder(['Step 1', 'Step 2', 'Up next', 'Step 3']);
+                // Every step has an "Up next" badge in the HTML (Alpine moves it when you tick),
+        // but only the first open step's badge starts visible: data-next="yes".
+        ->assertSeeInOrder([
+            'Step 1', 'data-next="no"',
+            'Step 2', 'data-next="yes"',
+            'Step 3', 'data-next="no"',
+        ], false);
 });
 
 /* ---------- Completed = lit bulb, and the "Mark as completed" prompt ---------- */
@@ -178,7 +184,7 @@ test('the idea page asks to complete the idea when all steps are done', function
     $this->actingAs($user)
         ->get('/ideas/'.$idea->id)
         ->assertOk()
-        ->assertSee('data-test="ready-to-complete"', false);
+        ->assertSee('data-test="ready-to-complete" data-ready="yes"', false);
 });
 
 test('the idea page does not ask while steps are left', function () {
@@ -190,7 +196,7 @@ test('the idea page does not ask while steps are left', function () {
     $this->actingAs($user)
         ->get('/ideas/'.$idea->id)
         ->assertOk()
-        ->assertDontSee('data-test="ready-to-complete"', false);
+        ->assertSee('data-test="ready-to-complete" data-ready="no"', false);
 });
 
 test('the idea page does not ask when the idea is already completed', function () {

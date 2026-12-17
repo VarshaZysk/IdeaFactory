@@ -36,6 +36,8 @@ class UserFactory extends Factory
     /**
      * Indicate that the model's email address should be unverified.
      */
+
+    //Way to create users whose email address have not been verified
     public function unverified(): static
     {
         return $this->state(fn (array $attributes) => [

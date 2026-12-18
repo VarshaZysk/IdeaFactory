@@ -5,6 +5,7 @@ use App\Models\Idea;
 use App\Models\Step;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 /**
@@ -80,10 +81,11 @@ test('ideas page shows progress and the next step on each card', function () {
     $this->actingAs($user)
         ->get('/ideas')
         ->assertOk()
-        ->assertSee('1/2 steps')
-        ->assertSee('50%')
-        ->assertSee('Up next')
-        ->assertSee('Step 2');
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('ideas.0.steps_count', 2)
+            ->where('ideas.0.completed_steps_count', 1)
+            ->where('ideas.0.progress', 50)
+            ->where('ideas.0.next_step', 'Step 2'));
 });
 
 test('ideas page says when all steps are done', function () {
@@ -95,7 +97,10 @@ test('ideas page says when all steps are done', function () {
     $this->actingAs($user)
         ->get('/ideas')
         ->assertOk()
-        ->assertSee('All steps done');
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('ideas.0.steps_count', 2)
+            ->where('ideas.0.completed_steps_count', 2)
+            ->where('ideas.0.next_step', null));
 });
 
 test('ideas page runs the same number of queries for 2 ideas or 10 ideas', function () {
@@ -137,13 +142,14 @@ test('idea page marks the next step', function () {
     $this->actingAs($user)
         ->get('/ideas/'.$idea->id)
         ->assertOk()
-                // Every step has an "Up next" badge in the HTML (Alpine moves it when you tick),
-        // but only the first open step's badge starts visible: data-next="yes".
-        ->assertSeeInOrder([
-            'Step 1', 'data-next="no"',
-            'Step 2', 'data-next="yes"',
-            'Step 3', 'data-next="no"',
-        ], false);
+        // The page picks "Up next" from the steps, so they must arrive in order with their state.
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('idea.steps.0.description', 'Step 1')
+            ->where('idea.steps.0.completed', true)
+            ->where('idea.steps.1.description', 'Step 2')
+            ->where('idea.steps.1.completed', false)
+            ->where('idea.steps.2.description', 'Step 3')
+            ->where('idea.steps.2.completed', false));
 });
 
 /* ---------- Completed = lit bulb, and the "Mark as completed" prompt ---------- */
@@ -158,8 +164,9 @@ test('a completed idea shows the lit bulb', function () {
     $this->actingAs($user)
         ->get('/ideas')
         ->assertOk()
-        ->assertSee('data-test="status-bulb-lit"', false)
-        ->assertSee('All steps done. This idea is fully lit.');
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('ideas.0.status.value', 'completed')
+            ->where('ideas.0.next_step', null));
 });
 
 test('the bulb stays off when all steps are done but the idea is not completed', function () {
@@ -171,8 +178,10 @@ test('the bulb stays off when all steps are done but the idea is not completed',
     $this->actingAs($user)
         ->get('/ideas')
         ->assertOk()
-        ->assertDontSee('data-test="status-bulb-lit"', false)
-        ->assertSee('Ready to mark as completed');
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('ideas.0.status.value', 'pending')
+            ->where('ideas.0.steps_count', 2)
+            ->where('ideas.0.next_step', null));
 });
 
 test('the idea page asks to complete the idea when all steps are done', function () {
@@ -184,7 +193,10 @@ test('the idea page asks to complete the idea when all steps are done', function
     $this->actingAs($user)
         ->get('/ideas/'.$idea->id)
         ->assertOk()
-        ->assertSee('data-test="ready-to-complete" data-ready="yes"', false);
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('idea.status.value', 'pending')
+            ->where('idea.steps.0.completed', true)
+            ->where('idea.steps.1.completed', true));
 });
 
 test('the idea page does not ask while steps are left', function () {
@@ -196,7 +208,9 @@ test('the idea page does not ask while steps are left', function () {
     $this->actingAs($user)
         ->get('/ideas/'.$idea->id)
         ->assertOk()
-        ->assertSee('data-test="ready-to-complete" data-ready="no"', false);
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('idea.status.value', 'pending')
+            ->where('idea.steps.1.completed', false));
 });
 
 test('the idea page does not ask when the idea is already completed', function () {
@@ -209,8 +223,7 @@ test('the idea page does not ask when the idea is already completed', function (
     $this->actingAs($user)
         ->get('/ideas/'.$idea->id)
         ->assertOk()
-        ->assertDontSee('data-test="ready-to-complete"', false)
-        ->assertSee('data-test="status-bulb-lit"', false);
+        ->assertInertia(fn (Assert $page) => $page->where('idea.status.value', 'completed'));
 });
 
 test('user can mark their idea as completed', function () {
@@ -254,8 +267,7 @@ test('an in progress idea has a flickering bulb', function () {
     $this->actingAs($user)
         ->get('/ideas')
         ->assertOk()
-        ->assertSee('data-test="status-bulb-flicker"', false)
-        ->assertDontSee('data-test="status-bulb-lit"', false);
+        ->assertInertia(fn (Assert $page) => $page->where('ideas.0.status.value', 'in_progress'));
 });
 
 test('a pending idea has its bulb off', function () {
@@ -270,7 +282,5 @@ test('a pending idea has its bulb off', function () {
     $this->actingAs($user)
         ->get('/ideas')
         ->assertOk()
-        ->assertSee('data-test="status-bulb-off"', false)
-        ->assertDontSee('data-test="status-bulb-flicker"', false)
-        ->assertDontSee('data-test="status-bulb-lit"', false);
+        ->assertInertia(fn (Assert $page) => $page->where('ideas.0.status.value', 'pending'));
 });

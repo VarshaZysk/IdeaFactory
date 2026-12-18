@@ -4,21 +4,23 @@ namespace App\Http\Controllers;
 
 use App\Actions\CreateIdea;
 use App\Actions\UpdateIdea;
+use App\Http\Resources\IdeaResource;
 use App\IdeaStatus;
 use App\Models\Idea;
 use App\Models\User;
 use App\Services\IdeaSimilarity;
+use App\Support\DueReminders;
 use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+use Inertia\Response;
 use Throwable;
-use App\Support\DueReminders;
 
 class IdeaController extends Controller
 {
-    public function index(Request $request, IdeaSimilarity $similarity)
+    public function index(Request $request, IdeaSimilarity $similarity): Response
     {
         /** @var User $user */
         $user = Auth::user();
@@ -63,11 +65,12 @@ class IdeaController extends Controller
 
         $statusCounts = Idea::statusCounts($user);
 
-        return view('ideas.index', [
-            'ideas' => $ideas,
+        return Inertia::render('Ideas/Index', [
+            'ideas' => IdeaResource::collection($ideas)->resolve(),
             'statusCounts' => $statusCounts,
+            'status' => $request->query('status'),
             'search' => $search,
-            'scores' => $scores,
+            'scores' => (object) $scores,
             'searchFallback' => $searchFallback,
         ]);
     }
@@ -88,9 +91,7 @@ class IdeaController extends Controller
             'steps.*.description' => ['required', 'string', 'max:255'],
             'steps.*.completed' => ['required', 'boolean'],
             'due_on' => ['nullable', 'date'],
-            'image' => Rule::excludeIf(
-                ! $request->hasFile('image')
-            ),
+            'image' => ['nullable', 'image', 'max:2048'],
         ]);
 
         $image = $request->file('image');
@@ -103,21 +104,33 @@ class IdeaController extends Controller
             $image
         );
 
-        
         // Due today/tomorrow (or already past)? Remind right away, don't wait for 9 am.
         $reminders->send($user->id);
 
         return redirect('/ideas')->with('success', 'Idea created!');
     }
 
-    public function show(Idea $idea, IdeaSimilarity $similarity)
+    public function show(Idea $idea, IdeaSimilarity $similarity): Response
     {
         Gate::authorize('workWith', $idea);
 
-        return view('ideas.show', [
-            'idea' => $idea,
+        $idea->load('steps');
+
+        return Inertia::render('Ideas/Show', [
+            'idea' => IdeaResource::make($idea)->resolve(),
             // Uses stored embeddings only: no AI call when opening a page.
-            'similarIdeas' => $similarity->similarTo($idea),
+            'similarIdeas' => $similarity->similarTo($idea)
+                ->map(fn (array $match) => [
+                    'id' => $match['idea']->id,
+                    'title' => $match['idea']->title,
+                    'status' => [
+                        'value' => $match['idea']->status->value,
+                        'label' => $match['idea']->status->label(),
+                    ],
+                    'score' => (int) round($match['score'] * 100),
+                ])
+                ->values()
+                ->all(),
         ]);
     }
 
@@ -139,9 +152,7 @@ class IdeaController extends Controller
             'steps.*.description' => ['required', 'string', 'max:255'],
             'steps.*.completed' => ['required', 'boolean'],
             'due_on' => ['nullable', 'date'],
-            'image' => Rule::excludeIf(
-                ! $request->hasFile('image')
-            ),
+            'image' => ['nullable', 'image', 'max:2048'],
         ]);
 
         $image = $request->file('image');
@@ -154,7 +165,6 @@ class IdeaController extends Controller
             $image
         );
 
-        
         // New or changed due date that is close? Remind right away, don't wait for 9 am.
         $reminders->send($idea->user_id);
 

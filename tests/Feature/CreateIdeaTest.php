@@ -36,6 +36,9 @@ test('user can create an idea', function () {
     $page->click('@button-status-completed');
     $page->click('Create idea');
 
+    // Inertia saves in the background (no full page load), so wait for the flash message.
+    $page->assertSee('Idea created!');
+
     $this->assertDatabaseHas('ideas', [
         'title' => 'My First Automated Idea',
         'description' => 'Testing idea creation using Pest Browser.',

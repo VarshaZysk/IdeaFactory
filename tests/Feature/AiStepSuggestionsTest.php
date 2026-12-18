@@ -4,6 +4,7 @@ use App\Ai\Agents\StepSuggester;
 use App\Models\Idea;
 use App\Models\Step;
 use App\Models\User;
+use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Ai\Prompts\AgentPrompt;
 use Tests\TestCase;
 
@@ -58,9 +59,9 @@ test('suggestions are shown on the idea page and nothing is saved yet', function
         ->followingRedirects()
         ->post(route('step-suggestions.store', $idea))
         ->assertOk()
-        ->assertSee('data-test="step-suggestions"', false)
-        ->assertSee('Pick a blog name')
-        ->assertSee('Write the first recipe');
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Ideas/Show')
+            ->where('flash.step_suggestions', ['Pick a blog name', 'Write the first recipe']));
 
     expect($idea->steps()->count())->toBe(0);
 });

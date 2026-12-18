@@ -45,3 +45,20 @@ test('user cannot view an idea they did not create', function () {
         ->get('/ideas/'.$idea->id)
         ->assertForbidden();
 });
+
+test('ticking the last step offers to complete the idea', function () {
+    /** @var TestCase $this */
+    $user = User::factory()->create();
+    $idea = Idea::factory()->create(['user_id' => $user->id, 'status' => 'pending']);
+    $step = $idea->steps()->create(['description' => 'Only step', 'completed' => false]);
+
+    $this->actingAs($user);
+
+    $page = visit('/ideas/'.$idea->id);
+
+    $page->click('@step-checkbox')
+        ->assertSee('Mark this idea as completed?')
+        ->assertNoJavaScriptErrors();
+
+    expect($step->fresh()->completed)->toBeTrue();
+});

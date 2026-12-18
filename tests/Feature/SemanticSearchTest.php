@@ -3,6 +3,7 @@
 use App\Models\Idea;
 use App\Models\User;
 use App\Services\IdeaSimilarity;
+use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Ai\Embeddings;
 use Laravel\Ai\Prompts\EmbeddingsPrompt;
 use Tests\TestCase;
@@ -91,9 +92,9 @@ test('the idea page lists similar ideas but not unrelated ones', function () {
     $this->actingAs($user)
         ->get('/ideas/'.$idea->id)
         ->assertOk()
-        ->assertSee('data-test="similar-ideas"', false)
-        ->assertSee('Recipe video channel')
-        ->assertDontSee('Train for a gym competition');
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('similarIdeas', 1)
+            ->where('similarIdeas.0.title', 'Recipe video channel'));
 });
 
 test('similar ideas never include other users ideas', function () {
@@ -122,9 +123,11 @@ test('search finds ideas by meaning, not by matching words', function () {
     $this->actingAs($user)
         ->get('/ideas?q=something+about+cooking')
         ->assertOk()
-        ->assertSee('Start a food blog')
-        ->assertDontSee('Train for a gym competition')
-        ->assertSee('% match');
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('ideas', 1)
+            ->where('ideas.0.title', 'Start a food blog')
+            ->where('searchFallback', false)
+            ->has('scores', 1));
 });
 
 test('search falls back to word matching when the AI is unavailable', function () {
@@ -138,9 +141,10 @@ test('search falls back to word matching when the AI is unavailable', function (
     $this->actingAs($user)
         ->get('/ideas?q=food')
         ->assertOk()
-        ->assertSee('Start a food blog')
-        ->assertDontSee('Train for a gym competition')
-        ->assertSee('plain word matches');
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('ideas', 1)
+            ->where('ideas.0.title', 'Start a food blog')
+            ->where('searchFallback', true));
 });
 
 test('the ideas:embed command fills in missing embeddings', function () {
@@ -153,4 +157,135 @@ test('the ideas:embed command fills in missing embeddings', function () {
     $this->artisan('ideas:embed')->assertSuccessful();
 
     expect(Idea::whereNull('embedding')->count())->toBe(0);
+});
+
+/* ---------- Only really related ideas ---------- */
+
+/**
+ * An idea with a hand-picked embedding, so the test controls its score exactly.
+ */
+function ideaWithVector(User $user, string $title, array $vector): Idea
+{
+    $idea = Idea::factory()->create(['user_id' => $user->id, 'title' => $title, 'description' => null]);
+    $idea->forceFill(['embedding' => $vector])->saveQuietly();
+
+    return $idea;
+}
+
+test('a loosely related idea is hidden when a much better match exists', function () {
+    /** @var TestCase $this */
+    // The search "cooking" points straight along the first number.
+    Embeddings::fake(fn (EmbeddingsPrompt $prompt) => array_map(fn () => [1.0, 0.0, 0.0], $prompt->inputs));
+
+    $user = User::factory()->create();
+    ideaWithVector($user, 'Home kitchen vlog', [1.0, 0.0, 0.0]);       // score 1.00
+    ideaWithVector($user, 'Morning run club', [0.7, 0.71, 0.0]);        // score ~0.70: above 0.62, but far below the best
+
+    $this->actingAs($user)
+        ->get('/ideas?q=cooking')
+        ->assertOk()
+        ->assertSee('Home kitchen vlog')
+        ->assertDontSee('Morning run club');
+});
+
+test('ideas that contain the searched word are always shown', function () {
+    /** @var TestCase $this */
+    Embeddings::fake(fn (EmbeddingsPrompt $prompt) => array_map(fn () => [1.0, 0.0, 0.0], $prompt->inputs));
+
+    $user = User::factory()->create();
+    ideaWithVector($user, 'Start a recipe blog', [1.0, 0.0, 0.0]);
+    ideaWithVector($user, 'Food truck business plan', [0.0, 0.0, 1.0]);  // meaning score 0, but says "food"
+    ideaWithVector($user, 'Learn the guitar', [0.0, 1.0, 0.0]);
+
+    $this->actingAs($user)
+        ->get('/ideas?q=food')
+        ->assertOk()
+        ->assertSee('Start a recipe blog')
+        ->assertSee('Food truck business plan')
+        ->assertDontSee('Learn the guitar');
+});
+
+test('nothing unrelated shows up when no idea is close', function () {
+    /** @var TestCase $this */
+    Embeddings::fake(fn (EmbeddingsPrompt $prompt) => array_map(fn () => [1.0, 0.0, 0.0], $prompt->inputs));
+
+    $user = User::factory()->create();
+    ideaWithVector($user, 'Learn the guitar', [0.0, 1.0, 0.0]);
+
+    $this->actingAs($user)
+        ->get('/ideas?q=food')
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('ideas', 0)
+            ->where('search', 'food'));
+});
+
+test('the search cut-offs can be tuned from config', function () {
+    /** @var TestCase $this */
+    config(['ideas.search.min_score' => 0.5, 'ideas.search.max_gap' => 0.5]);
+    Embeddings::fake(fn (EmbeddingsPrompt $prompt) => array_map(fn () => [1.0, 0.0, 0.0], $prompt->inputs));
+
+    $user = User::factory()->create();
+    ideaWithVector($user, 'Home kitchen vlog', [1.0, 0.0, 0.0]);
+    ideaWithVector($user, 'Morning run club', [0.7, 0.71, 0.0]);
+
+    $this->actingAs($user)
+        ->get('/ideas?q=cooking')
+        ->assertSee('Home kitchen vlog')
+        ->assertSee('Morning run club');
+});
+
+test('only topic words are used for word matches', function () {
+    expect(IdeaSimilarity::topicWords('Something about FOOD, and a gym!'))->toBe(['food', 'gym']);
+});
+
+test('an idea found only by its word says word match', function () {
+    /** @var TestCase $this */
+    Embeddings::fake(fn (EmbeddingsPrompt $prompt) => array_map(fn () => [1.0, 0.0, 0.0], $prompt->inputs));
+
+    $user = User::factory()->create();
+    $idea = ideaWithVector($user, 'Food truck business plan', [0.0, 0.0, 1.0]);
+
+    // A score under 50 is shown as "word match" instead of a percentage.
+    $this->actingAs($user)
+        ->get('/ideas?q=food')
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('ideas.0.title', 'Food truck business plan')
+            ->where('scores.'.$idea->id, fn (int $score) => $score < 50));
+});
+
+test('emptying the search box goes back to all ideas', function () {
+    /** @var TestCase $this */
+    fakeMeanings();
+    $user = User::factory()->create();
+    ideaWithMeaning($user, 'Start a food blog');
+
+    // While searching, the box knows where "all ideas" is (and keeps the status filter).
+    $this->actingAs($user)
+        ->get('/ideas?q=food&status=pending')
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('search', 'food')
+            ->where('status', 'pending'));
+
+    // Without a search there is nothing to clear.
+    $this->actingAs($user)
+        ->get('/ideas')
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('search', '')
+            ->where('status', null));
+});
+
+test('submitting an empty search shows all ideas', function () {
+    /** @var TestCase $this */
+    $user = User::factory()->create();
+    ideaWithMeaning($user, 'Start a food blog');
+    ideaWithMeaning($user, 'Train for a gym competition');
+
+    $this->actingAs($user)
+        ->get('/ideas?q=')
+        ->assertOk()
+        ->assertSee('Start a food blog')
+        ->assertSee('Train for a gym competition')
+        ->assertDontSee('data-test="search-summary"', false);
 });

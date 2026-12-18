@@ -2,6 +2,7 @@
 
 use App\Models\Idea;
 use App\Models\User;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 test('can format a description using markdown', function () {
@@ -60,5 +61,7 @@ test('the idea page shows the formatted description', function () {
     ]);
 
     $this->actingAs($user)
-        ->get('/ideas/'.$idea->id)->assertOk()->assertSeeHtml('<strong>bold</strong>');
+        ->get('/ideas/'.$idea->id)->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('idea.formatted_description', fn (string $html) => str_contains($html, '<strong>bold</strong>')));
 });

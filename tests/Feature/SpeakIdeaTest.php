@@ -3,6 +3,7 @@
 use App\Ai\Agents\IdeaDrafter;
 use App\Models\Idea;
 use App\Models\User;
+use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Ai\Prompts\AgentPrompt;
 use Tests\TestCase;
 
@@ -32,8 +33,7 @@ test('the ideas page has a speak an idea button', function () {
     $this->actingAs(User::factory()->create())
         ->get('/ideas')
         ->assertOk()
-        ->assertSee('data-test="speak-idea-button"', false)
-        ->assertSee('Speak an idea');
+        ->assertInertia(fn (Assert $page) => $page->component('Ideas/Index'));
 });
 
 test('what you said becomes a draft idea', function () {

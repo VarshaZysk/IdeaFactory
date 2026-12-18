@@ -3,6 +3,7 @@
 use App\IdeaStatus;
 use App\Models\Idea;
 use App\Models\User;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 function ideaDueIn(User $user, ?int $days, IdeaStatus $status = IdeaStatus::InProgress): Idea
@@ -85,8 +86,9 @@ test('a completed idea is never shown as overdue', function () {
     $this->actingAs($user)
         ->get('/ideas')
         ->assertOk()
-        ->assertDontSee('Overdue')
-        ->assertSee('data-due-state="done"', false);
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('ideas.0.due.state', 'done')
+            ->where('ideas.0.due.label', fn (string $label) => ! str_contains($label, 'Overdue')));
 });
 
 test('ideas without a due date show no badge', function () {
@@ -97,7 +99,7 @@ test('ideas without a due date show no badge', function () {
     $this->actingAs($user)
         ->get('/ideas')
         ->assertOk()
-        ->assertDontSee('data-test="due-date"', false);
+        ->assertInertia(fn (Assert $page) => $page->where('ideas.0.due', null));
 });
 
 test('the edit form is filled with the existing due date', function () {
@@ -109,5 +111,5 @@ test('the edit form is filled with the existing due date', function () {
     $this->actingAs($user)
         ->get('/ideas/'.$idea->id)
         ->assertOk()
-        ->assertSee('value="2027-02-14"', false);
+        ->assertInertia(fn (Assert $page) => $page->where('idea.due_on', '2027-02-14'));
 });

@@ -1,6 +1,7 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import DueDate from '../../Components/DueDate';
+import ConfirmModal from '../../Components/ConfirmModal';
 import IdeaFormModal from '../../Components/IdeaFormModal';
 import IdeaStatus from '../../Components/IdeaStatus';
 
@@ -193,6 +194,14 @@ function AiSteps({ idea }) {
 
 export default function Show({ idea, similarIdeas }) {
     const [editing, setEditing] = useState(false);
+    const [confirmingDelete, setConfirmingDelete] = useState(false);
+    const [deleting, setDeleting] = useState(false);
+
+    const deleteIdea = () => {
+        setDeleting(true);
+
+        router.delete(`/ideas/${idea.id}`, { onFinish: () => setDeleting(false) });
+    };
 
     return (
         <>
@@ -214,7 +223,7 @@ export default function Show({ idea, similarIdeas }) {
                             Edit
                         </button>
 
-                        <button type="button" className="btn btn-danger btn-sm" onClick={() => window.confirm('Delete this idea? This cannot be undone.') && router.delete(`/ideas/${idea.id}`)}>
+                        <button type="button" data-test="delete-idea-button" className="btn btn-danger btn-sm" onClick={() => setConfirmingDelete(true)}>
                             Delete
                         </button>
                     </div>
@@ -297,6 +306,17 @@ export default function Show({ idea, similarIdeas }) {
             </div>
 
             <IdeaFormModal idea={idea} open={editing} onClose={() => setEditing(false)} />
+
+            <ConfirmModal
+                open={confirmingDelete}
+                onClose={() => setConfirmingDelete(false)}
+                onConfirm={deleteIdea}
+                busy={deleting}
+                title="Delete this idea?"
+                message={`"${idea.title}" and all of its steps will be deleted. This cannot be undone.`}
+                confirmLabel="Delete idea"
+                busyLabel="Deleting…"
+            />
         </>
     );
 }

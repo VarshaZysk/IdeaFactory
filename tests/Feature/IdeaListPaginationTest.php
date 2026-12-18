@@ -7,16 +7,16 @@ use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
-test('the ideas list shows 12 ideas per page', function () {
+test('the ideas list shows 9 ideas per page', function () {
     /** @var TestCase $this */
     $user = User::factory()->create();
-    Idea::factory()->count(14)->create(['user_id' => $user->id]);
+    Idea::factory()->count(11)->create(['user_id' => $user->id]);
 
     $this->actingAs($user)
         ->get('/ideas')
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->has('ideas', 12)
+            ->has('ideas', 9)
             ->where('pagination.current_page', 1)
             ->where('pagination.last_page', 2)
             ->where('pagination.prev_url', null)
@@ -26,7 +26,7 @@ test('the ideas list shows 12 ideas per page', function () {
 test('the second page has the rest and no ideas repeat', function () {
     /** @var TestCase $this */
     $user = User::factory()->create();
-    Idea::factory()->count(14)->create(['user_id' => $user->id]);
+    Idea::factory()->count(11)->create(['user_id' => $user->id]);
 
     $firstPage = collect($this->actingAs($user)->get('/ideas')->viewData('page')['props']['ideas'])->pluck('id');
 
@@ -42,20 +42,20 @@ test('the second page has the rest and no ideas repeat', function () {
     $secondPage = collect($this->actingAs($user)->get('/ideas?page=2')->viewData('page')['props']['ideas'])->pluck('id');
 
     expect($firstPage->intersect($secondPage))->toBeEmpty()
-        ->and($firstPage->merge($secondPage))->toHaveCount(14);
+        ->and($firstPage->merge($secondPage))->toHaveCount(11);
 });
 
 test('page links keep the status filter', function () {
     /** @var TestCase $this */
     $user = User::factory()->create();
-    Idea::factory()->count(13)->create(['user_id' => $user->id, 'status' => IdeaStatus::Completed]);
+    Idea::factory()->count(10)->create(['user_id' => $user->id, 'status' => IdeaStatus::Completed]);
     Idea::factory()->count(3)->create(['user_id' => $user->id, 'status' => IdeaStatus::Pending]);
 
     $this->actingAs($user)
         ->get('/ideas?status=completed')
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->has('ideas', 12)
+            ->has('ideas', 9)
             ->where('pagination.last_page', 2)
             ->where('pagination.next_url', fn ($url) => str_contains($url, 'status=completed')));
 });

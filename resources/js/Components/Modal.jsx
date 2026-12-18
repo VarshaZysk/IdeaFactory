@@ -5,7 +5,7 @@ import Logo from './Logo';
  * A dialog that closes with Escape, the × button, or a click on the dark backdrop.
  * Its content is only mounted while open, so every opening starts with a fresh form.
  */
-export default function Modal({ open, onClose, title, children }) {
+export default function Modal({ open, onClose, title, children, size = 'max-w-2xl' }) {
     const titleId = useId();
 
     useEffect(() => {
@@ -32,7 +32,7 @@ export default function Modal({ open, onClose, title, children }) {
             aria-labelledby={titleId}
             onMouseDown={(event) => event.target === event.currentTarget && onClose()}
         >
-            <div className="relative block max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-border bg-card p-6 md:p-8">
+            <div className={`relative block max-h-[85vh] w-full ${size} overflow-y-auto rounded-2xl border border-border bg-card p-6 md:p-8`}>
                 <button
                     type="button"
                     onClick={onClose}

@@ -7,7 +7,7 @@ use Tests\TestCase;
 test('the page links move between pages of ideas', function () {
     /** @var TestCase $this */
     $user = User::factory()->create();
-    Idea::factory()->count(13)->create(['user_id' => $user->id]);
+    Idea::factory()->count(10)->create(['user_id' => $user->id]);
 
     $this->actingAs($user);
 

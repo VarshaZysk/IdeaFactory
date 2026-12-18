@@ -34,7 +34,7 @@ class IdeaController extends Controller
     /**
      * How many idea cards one page of the list shows.
      */
-    private const IDEAS_PER_PAGE = 12;
+    private const IDEAS_PER_PAGE = 9;
 
     public function index(Request $request, IdeaSimilarity $similarity, AiGuard $guard): Response
     {

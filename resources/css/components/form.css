@@ -13,6 +13,10 @@
     color: color-mix(in srgb, var(--color-muted-foreground) 70%, transparent);
 }
 
+html[data-theme='light'] .input::placeholder {
+    color: var(--color-muted-foreground);
+}
+
 .input:focus {
     outline: none;
     border-color: var(--color-primary);

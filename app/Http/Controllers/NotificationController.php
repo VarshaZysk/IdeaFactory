@@ -8,6 +8,7 @@ class NotificationController extends Controller
 {
     /**
      * Open one item from the bell: mark the reminder as read, then go to the idea.
+     * It is a POST, so a link preview or a prefetch can never mark reminders as read.
      */
     public function open(Request $request, string $notification)
     {

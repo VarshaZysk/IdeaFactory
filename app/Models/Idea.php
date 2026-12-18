@@ -29,30 +29,29 @@ class Idea extends Model
     /** @use HasFactory<IdeaFactory> */
     use HasFactory;
 
-
-        /**
+    /**
      * If the due date changes, forget old reminders so the new date gets its own.
      *
      * This runs AFTER saving and clears the columns straight in the database,
      * so it works even if this model was loaded before a reminder was sent.
      */
-        protected static function booted(): void
-        {
-            static::saved(function (self $model) {
-                if ($model->wasChanged('due_on')) {
-                    static::whereKey($model->getKey())->update([
-                        'reminded_due_soon_at' => null,
-                        'reminded_overdue_at' => null,
-                    ]);
-    
-                    // Keep the model in memory in sync with the database.
-                    $model->forceFill([
-                        'reminded_due_soon_at' => null,
-                        'reminded_overdue_at' => null,
-                    ]);
-                }
-            });
-        }
+    protected static function booted(): void
+    {
+        static::saved(function (self $model) {
+            if ($model->wasChanged('due_on')) {
+                static::whereKey($model->getKey())->update([
+                    'reminded_due_soon_at' => null,
+                    'reminded_overdue_at' => null,
+                ]);
+
+                // Keep the model in memory in sync with the database.
+                $model->forceFill([
+                    'reminded_due_soon_at' => null,
+                    'reminded_overdue_at' => null,
+                ]);
+            }
+        });
+    }
 
     protected function casts(): array
     {
@@ -111,6 +110,31 @@ class Idea extends Model
             ['id' => 'min'],
             fn (Builder $query) => $query->where('completed', false),
         );
+    }
+
+    /**
+     * Every column except the heavy embedding (hundreds of numbers per idea).
+     * Use it for lists. For search, add the embedding back with ->addSelect('embedding').
+     * Call it BEFORE withProgress(), which adds counts to whatever is selected.
+     * Usage: $user->ideas()->withoutEmbedding()->withProgress()->get()
+     */
+    #[Scope]
+    protected function withoutEmbedding(Builder $query): void
+    {
+        $query->select([
+            'id',
+            'user_id',
+            'title',
+            'description',
+            'status',
+            'links',
+            'featured_image',
+            'due_on',
+            'reminded_due_soon_at',
+            'reminded_overdue_at',
+            'created_at',
+            'updated_at',
+        ]);
     }
 
     /**

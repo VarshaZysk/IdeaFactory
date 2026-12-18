@@ -40,8 +40,6 @@ Artisan::command('ideas:embed {--all : Re-create embeddings for every idea}', fu
     $this->info("Done: {$ideas->count()} idea(s) processed.");
 })->purpose('Create embeddings for ideas so they work with meaning search');
 
-
-
 /*
 | Every morning at 9:00 (India time), remind users about ideas that are
 | due today/tomorrow or overdue. The command lives in

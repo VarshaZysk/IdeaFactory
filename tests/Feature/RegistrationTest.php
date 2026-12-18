@@ -75,3 +75,22 @@ test('password must be at least 8 characters', function () {
 
     $response->assertSessionHasErrors('password');
 });
+
+test('registration is blocked after too many attempts in a minute', function () {
+    /** @var TestCase $this */
+    foreach (range(1, 5) as $attempt) {
+        $this->post('/register', [
+            'name' => '',
+            'email' => 'not-an-email',
+            'password' => 'short',
+        ])->assertSessionHasErrors(['name', 'email', 'password']);
+    }
+
+    $this->post('/register', [
+        'name' => 'Asha Rao',
+        'email' => 'asha@example.com',
+        'password' => 'password123',
+    ])->assertStatus(429);
+
+    $this->assertDatabaseMissing('users', ['email' => 'asha@example.com']);
+});

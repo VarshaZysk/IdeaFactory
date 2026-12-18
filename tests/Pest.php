@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Evals\EvalTestCase;
 use Tests\TestCase;
 
 /*
@@ -17,6 +18,9 @@ use Tests\TestCase;
 pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
     ->in('Feature', 'Browser');
+
+// Evals call the real AI models. They are not in phpunit.xml: run them with `composer evals`.
+pest()->extend(EvalTestCase::class)->in('Evals');
 
 /*
 |--------------------------------------------------------------------------

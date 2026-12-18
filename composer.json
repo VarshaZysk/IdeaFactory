@@ -81,7 +81,8 @@
         ],
         "pre-package-uninstall": [
             "Illuminate\\Foundation\\ComposerScripts::prePackageUninstall"
-        ]
+        ],
+        "evals": "vendor/bin/pest --configuration=phpunit.evals.xml"
     },
     "extra": {
         "laravel": {

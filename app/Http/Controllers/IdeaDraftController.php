@@ -3,10 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Ai\Agents\IdeaDrafter;
+use App\Support\AiGuard;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -17,40 +17,27 @@ use Throwable;
  */
 class IdeaDraftController extends Controller
 {
-    /**
-     * How many voice drafts one user may make per hour (keeps us inside the free tier).
-     */
-    private const MAX_PER_HOUR = 10;
-
-    public function store(Request $request): JsonResponse
+    public function store(Request $request, AiGuard $guard): JsonResponse
     {
         $validated = $request->validate([
             'transcript' => ['required', 'string', 'min:5', 'max:2000'],
         ]);
 
         // 1. Rate limit per user.
-        $key = 'idea-drafts:'.$request->user()->id;
+        $minutesToWait = $guard->attempt('idea-drafts', $request->user()->id);
 
-        if (RateLimiter::tooManyAttempts($key, self::MAX_PER_HOUR)) {
-            $minutes = (int) ceil(RateLimiter::availableIn($key) / 60);
-
+        if ($minutesToWait !== null) {
             return response()->json([
-                'message' => "You've used all ".self::MAX_PER_HOUR." voice drafts for this hour. Try again in {$minutes} minute(s).",
+                'message' => "You've used all ".AiGuard::MAX_PER_HOUR." voice drafts for this hour. Try again in {$minutesToWait} minute(s).",
             ], 429);
         }
-
-        RateLimiter::hit($key, 3600);
 
         // 2. Ask the AI. If anything goes wrong, send a friendly message instead of crashing.
         try {
             $response = (new IdeaDrafter)->prompt(IdeaDrafter::promptFor($validated['transcript']));
         } catch (Throwable $e) {
-            report($e);
-
             return response()->json([
-                'message' => app()->isLocal()
-                    ? 'AI request failed: '.$e->getMessage()
-                    : 'The AI is not available right now. Please try again in a minute.',
+                'message' => $guard->failureMessage($e),
             ], 503);
         }
 

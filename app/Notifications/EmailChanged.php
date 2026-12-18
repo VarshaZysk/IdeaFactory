@@ -11,7 +11,7 @@ class EmailChanged extends Notification
 {
     use Queueable;
 
-    public function __construct(public User $user,public string $originalEmail,
+    public function __construct(public User $user, public string $originalEmail,
     ) {}
 
     /**

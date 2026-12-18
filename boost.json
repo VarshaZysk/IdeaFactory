@@ -1,5 +1,6 @@
 {
     "agents": [
+        "claude_code",
         "cursor"
     ],
     "cloud": false,
@@ -9,6 +10,7 @@
     "sail": false,
     "skills": [
         "infer-conventions",
+        "ai-sdk-development",
         "laravel-best-practices",
         "testing-best-practices",
         "tailwindcss-development"

@@ -113,7 +113,7 @@ function IdeaCard({ idea, score }) {
     );
 }
 
-export default function Index({ ideas, statusCounts, status, search, scores, searchFallback }) {
+export default function Index({ ideas, statusCounts, status, search, scores, searchFallback, pagination }) {
     const { auth } = usePage().props;
     const [modal, setModal] = useState(null); // 'create' | 'voice' | null
     const [query, setQuery] = useState(search);
@@ -291,6 +291,29 @@ export default function Index({ ideas, statusCounts, status, search, scores, sea
                             </div>
                         )}
                     </div>
+
+                    {/* Page links: only for the plain list, and only when there is more than one page */}
+                    {pagination && pagination.last_page > 1 && (
+                        <nav aria-label="Pages" className="mt-8 flex items-center justify-between text-sm">
+                            {pagination.prev_url ? (
+                                <Link href={pagination.prev_url} data-test="previous-page"
+                                      className="text-muted-foreground transition hover:text-foreground">
+                                    ← Previous
+                                </Link>
+                            ) : <span />}
+
+                            <span className="text-muted-foreground">
+                                Page {pagination.current_page} of {pagination.last_page}
+                            </span>
+
+                            {pagination.next_url ? (
+                                <Link href={pagination.next_url} data-test="next-page"
+                                      className="text-muted-foreground transition hover:text-foreground">
+                                    Next →
+                                </Link>
+                            ) : <span />}
+                        </nav>
+                    )}
                 </section>
 
                 <IdeaFormModal open={modal === 'create'} onClose={closeModal} />

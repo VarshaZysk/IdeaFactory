@@ -289,3 +289,54 @@ test('submitting an empty search shows all ideas', function () {
         ->assertSee('Train for a gym competition')
         ->assertDontSee('data-test="search-summary"', false);
 });
+
+test('searching beyond the hourly limit skips the AI and uses word matching', function () {
+    /** @var TestCase $this */
+    $aiCalls = 0;
+
+    Embeddings::fake(function (EmbeddingsPrompt $prompt) use (&$aiCalls) {
+        $aiCalls++;
+
+        return array_map('meaningOf', $prompt->inputs);
+    });
+
+    $user = User::factory()->create();
+    ideaWithMeaning($user, 'Start a food blog');
+    ideaWithMeaning($user, 'Train for a gym competition');
+
+    foreach (range(1, 30) as $attempt) {
+        $this->actingAs($user)->get('/ideas?q=food')->assertOk();
+    }
+
+    expect($aiCalls)->toBe(30);
+
+    $this->actingAs($user)
+        ->get('/ideas?q=food')
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('ideas', 1)
+            ->where('ideas.0.title', 'Start a food blog')
+            ->where('searchFallback', true));
+
+    expect($aiCalls)->toBe(30);
+});
+
+test('one users search limit does not affect another user', function () {
+    /** @var TestCase $this */
+    fakeMeanings();
+
+    $busyUser = User::factory()->create();
+    $otherUser = User::factory()->create();
+    ideaWithMeaning($otherUser, 'Start a food blog');
+
+    foreach (range(1, 31) as $attempt) {
+        $this->actingAs($busyUser)->get('/ideas?q=food')->assertOk();
+    }
+
+    $this->actingAs($otherUser)
+        ->get('/ideas?q=cooking')
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('searchFallback', false)
+            ->has('ideas', 1));
+});

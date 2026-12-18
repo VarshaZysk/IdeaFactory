@@ -149,14 +149,28 @@ function VoiceIdea({ onClose }) {
 
     const updateStep = (key, description) => draft.setData('steps', draft.data.steps.map((step) => (step.key === key ? { ...step, description } : step)));
 
+    // `draft.processing` only turns true after React redraws, so a very fast second click
+    // could still get through. This flag changes at once and blocks it.
+    const creating = useRef(false);
+
     const create = (event) => {
         event.preventDefault();
+
+        if (creating.current) {
+            return;
+        }
+
+        creating.current = true;
 
         draft.transform((data) => ({
             ...data,
             steps: data.steps.map(({ description, completed }) => ({ description, completed })),
         }));
-        draft.post('/ideas', { onSuccess: onClose });
+        draft.post('/ideas', {
+            onSuccess: onClose,
+            // Done, or failed (for example a validation error): the user may submit again.
+            onFinish: () => { creating.current = false; },
+        });
     };
 
     const cannotDraft = thinking || transcript.trim().length < 5;
@@ -269,7 +283,7 @@ function VoiceIdea({ onClose }) {
 
                     <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
                         <button type="button" onClick={startOver} className="btn btn-ghost">↺ Start over</button>
-                        <button type="submit" className="btn" disabled={draft.processing} data-test="voice-create">Create idea</button>
+                        <button type="submit" className="btn" disabled={draft.processing} data-test="voice-create">{draft.processing ? 'Saving…' : 'Create idea'}</button>
                     </div>
                 </form>
             )}

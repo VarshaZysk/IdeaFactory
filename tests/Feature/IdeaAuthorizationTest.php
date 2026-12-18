@@ -6,7 +6,6 @@ use Tests\TestCase;
 
 test('user cannot view another users idea', function () {
     /** @var TestCase $this */
-
     $owner = User::factory()->create();
     $anotherUser = User::factory()->create();
 
@@ -21,7 +20,6 @@ test('user cannot view another users idea', function () {
 
 test('user cannot delete another users idea', function () {
     /** @var TestCase $this */
-
     $owner = User::factory()->create();
     $anotherUser = User::factory()->create();
 
@@ -40,7 +38,6 @@ test('user cannot delete another users idea', function () {
 
 test('user cannot toggle a step on another users idea', function () {
     /** @var TestCase $this */
-
     $owner = User::factory()->create();
     $anotherUser = User::factory()->create();
 

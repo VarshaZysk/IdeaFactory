@@ -75,8 +75,8 @@ function Bell({ reminders }) {
                         {reminders.latest.map((reminder) => (
                             <div key={reminder.id}
                                 className={`border-b border-border px-4 py-3 last:border-0 ${reminder.read ? 'opacity-60' : ''}`}>
-                                <Link href={reminder.open_url}
-                                    className="flex items-center gap-2 text-sm font-medium hover:text-primary"
+                                <Link href={reminder.open_url} method="post" as="button"
+                                    className="flex w-full items-center gap-2 text-left text-sm font-medium hover:text-primary"
                                     data-test="notification-heading">
                                     {! reminder.read && <span className="h-2 w-2 shrink-0 rounded-full bg-primary" aria-hidden="true"></span>}
                                     {reminder.summary}
@@ -85,7 +85,8 @@ function Bell({ reminders }) {
                                 <ul className="mt-2 space-y-1">
                                     {reminder.items.map((item) => (
                                         <li key={item.open_url}>
-                                            <Link href={item.open_url} className="block rounded-lg px-2 py-1 text-xs transition hover:bg-card-hover">
+                                            <Link href={item.open_url} method="post" as="button"
+                                                className="block w-full rounded-lg px-2 py-1 text-left text-xs transition hover:bg-card-hover">
                                                 <span className={item.overdue ? 'text-danger' : 'text-glow'}>{item.label}</span>
                                                 <span className="text-foreground"> · {item.title}</span>
                                                 <span className="block text-muted-foreground">{item.next}</span>

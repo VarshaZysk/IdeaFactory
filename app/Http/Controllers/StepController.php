@@ -14,7 +14,7 @@ class StepController extends Controller
      */
     public function store(Request $request, Idea $idea)
     {
-        Gate::authorize('workWith', $idea);
+        Gate::authorize('update', $idea);
 
         $validated = $request->validate([
             'steps' => ['required', 'array', 'min:1', 'max:10'],
@@ -46,7 +46,7 @@ class StepController extends Controller
      */
     public function update(Request $request, Step $step)
     {
-        Gate::authorize('workWith', $step->idea);
+        Gate::authorize('update', $step->idea);
 
         $step->update([
             'completed' => $request->has('completed')

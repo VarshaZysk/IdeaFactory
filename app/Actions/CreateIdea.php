@@ -6,6 +6,7 @@ use App\Jobs\GenerateIdeaEmbedding;
 use App\Models\Idea;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 
 class CreateIdea
@@ -16,7 +17,11 @@ class CreateIdea
         ?UploadedFile $image = null
     ): Idea {
         $idea = DB::transaction(function () use ($user, $validated, $image) {
-            $steps = $validated['steps'] ?? [];
+            // New steps never come with an id, even if the form sent one.
+            $steps = array_map(
+                fn (array $step) => Arr::only($step, ['description', 'completed']),
+                $validated['steps'] ?? []
+            );
 
             unset($validated['steps']);
 
@@ -33,7 +38,7 @@ class CreateIdea
 
         // Work out the idea's "meaning" after the page has been sent,
         // so the user never waits for the AI.
-        GenerateIdeaEmbedding::dispatchAfterResponse($idea);
+        GenerateIdeaEmbedding::dispatch($idea);
 
         return $idea;
     }

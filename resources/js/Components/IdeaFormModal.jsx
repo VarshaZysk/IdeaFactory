@@ -52,20 +52,40 @@ function IdeaForm({ idea, onClose }) {
     const updateStep = (key, changes) => form.setData('steps', form.data.steps.map((step) => (step.key === key ? { ...step, ...changes } : step)));
     const updateLink = (key, url) => form.setData('links', form.data.links.map((link) => (link.key === key ? { ...link, url } : link)));
 
+    // `form.processing` only turns true after React redraws, so a very fast second click
+    // could still get through. This flag changes at once and blocks it.
+    const submitting = useRef(false);
+
     const submit = (event) => {
         event.preventDefault();
 
+        if (submitting.current) {
+            return;
+        }
+
+        submitting.current = true;
+
         const hasImage = form.data.image !== null;
 
-        // Send plain values: steps as {description, completed}, links as strings.
+        // Send plain values: steps as {id?, description, completed}, links as strings.
+        // Saved steps keep their id so the server updates them instead of recreating them.
         form.transform((data) => ({
             ...data,
-            steps: data.steps.map(({ description, completed }) => ({ description, completed })),
+            steps: data.steps.map(({ id, description, completed }) => ({
+                ...(id ? { id } : {}),
+                description,
+                completed,
+            })),
             links: data.links.map((link) => link.url),
             ...(isEditing && hasImage ? { _method: 'patch' } : {}),
         }));
 
-        const options = { preserveScroll: true, onSuccess: onClose };
+        const options = {
+            preserveScroll: true,
+            onSuccess: onClose,
+            // Done, or failed (for example a validation error): the user may submit again.
+            onFinish: () => { submitting.current = false; },
+        };
 
         if (! isEditing) {
             form.post('/ideas', options);
@@ -206,7 +226,7 @@ function IdeaForm({ idea, onClose }) {
                 <button type="button" onClick={onClose} className="btn btn-ghost">Cancel</button>
 
                 <button type="submit" className="btn" disabled={form.processing}>
-                    {isEditing ? 'Update idea' : 'Create idea'}
+                    {form.processing ? 'Saving…' : (isEditing ? 'Update idea' : 'Create idea')}
                 </button>
             </div>
         </form>

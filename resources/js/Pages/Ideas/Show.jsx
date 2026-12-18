@@ -214,7 +214,7 @@ export default function Show({ idea, similarIdeas }) {
                             Edit
                         </button>
 
-                        <button type="button" className="btn btn-danger btn-sm" onClick={() => router.delete(`/ideas/${idea.id}`)}>
+                        <button type="button" className="btn btn-danger btn-sm" onClick={() => window.confirm('Delete this idea? This cannot be undone.') && router.delete(`/ideas/${idea.id}`)}>
                             Delete
                         </button>
                     </div>

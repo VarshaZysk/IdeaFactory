@@ -4,6 +4,7 @@ use App\Models\User;
 use App\Notifications\EmailChanged;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 test('guests are redirected to login from the edit profile page', function () {
@@ -20,7 +21,12 @@ test('a signed in user sees their current details on the edit page', function ()
     ]);
 
     $this->actingAs($user)
-        ->get('/profile/edit')->assertOk()->assertSeeHtml('value="Varsha"')->assertSeeHtml('value="varsha@example.com"');
+        ->get('/profile/edit')
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Profile/Edit')
+            ->where('profile.name', 'Varsha')
+            ->where('profile.email', 'varsha@example.com'));
 });
 
 test('a user can update their name', function () {

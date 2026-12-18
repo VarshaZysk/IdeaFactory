@@ -8,13 +8,15 @@ use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class ProfileController extends Controller
 {
-    public function edit(#[CurrentUser] User $user)
+    public function edit(#[CurrentUser] User $user): Response
     {
-        return view('profile.edit', [
-            'user' => $user,
+        return Inertia::render('Profile/Edit', [
+            'profile' => $user->only('name', 'email'),
         ]);
     }
 

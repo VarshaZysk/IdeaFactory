@@ -7,7 +7,8 @@ use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 
 /**
  * Step 2 of "Forgot password": the user clicks the link in the email
@@ -15,9 +16,9 @@ use Illuminate\View\View;
  */
 class NewPasswordController extends Controller
 {
-    public function create(Request $request, string $token): View
+    public function create(Request $request, string $token): Response
     {
-        return view('auth.reset-password', [
+        return Inertia::render('Auth/ResetPassword', [
             'token' => $token,
             'email' => $request->query('email'),
         ]);

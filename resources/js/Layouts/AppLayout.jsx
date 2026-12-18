@@ -26,7 +26,7 @@ function SuccessBanner({ message }) {
 }
 
 export default function AppLayout({ children }) {
-    const { flash } = usePage().props;
+    const { flash = {} } = usePage().props;
 
     return (
         <>

@@ -1,13 +1,15 @@
 <?php
 
 use App\Models\User;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 test('registration page is displayed', function () {
     /** @var TestCase $this */
     $response = $this->get('/register');
 
-    $response->assertStatus(200);
+    $response->assertStatus(200)
+        ->assertInertia(fn (Assert $page) => $page->component('Auth/Register'));
 });
 
 test('a user can register successfully', function () {

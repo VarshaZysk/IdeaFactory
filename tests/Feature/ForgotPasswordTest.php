@@ -5,20 +5,24 @@ use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
-test('the login page links to forgot password', function () {
+test('the login page is an Inertia page', function () {
     /** @var TestCase $this */
     $this->get('/login')
         ->assertOk()
-        ->assertSee(route('password.request'));
+        ->assertInertia(fn (Assert $page) => $page->component('Auth/Login'));
+
+    // The "Forgot password?" link on that page points here.
+    expect(route('password.request', absolute: false))->toBe('/forgot-password');
 });
 
 test('the forgot password page is displayed', function () {
     /** @var TestCase $this */
     $this->get('/forgot-password')
         ->assertOk()
-        ->assertSee('Forgot your password?');
+        ->assertInertia(fn (Assert $page) => $page->component('Auth/ForgotPassword'));
 });
 
 test('a reset link is emailed to a registered user', function () {
@@ -62,8 +66,10 @@ test('the reset page opens from the emailed link', function () {
     Notification::assertSentTo($user, ResetPassword::class, function (ResetPassword $notification) use ($user) {
         $this->get(route('password.reset', ['token' => $notification->token, 'email' => $user->email]))
             ->assertOk()
-            ->assertSee('Choose a new password')
-            ->assertSee($user->email);
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Auth/ResetPassword')
+                ->where('token', $notification->token)
+                ->where('email', $user->email));
 
         return true;
     });

@@ -64,3 +64,29 @@ test('ticking a step from an Inertia request redirects back instead of returning
 
     expect($step->fresh()->completed)->toBeTrue();
 });
+
+test('a missing page shows the Inertia error page with a 404 status', function () {
+    /** @var TestCase $this */
+    $this->get('/no-such-page')
+        ->assertNotFound()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Error')
+            ->where('status', 404));
+});
+
+test('opening someone elses idea shows the error page with a 403 status', function () {
+    /** @var TestCase $this */
+    $idea = Idea::factory()->create();
+
+    $this->actingAs(User::factory()->create())
+        ->get('/ideas/'.$idea->id)
+        ->assertForbidden()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Error')
+            ->where('status', 403));
+});
+
+test('the profile page is an Inertia page for signed in users only', function () {
+    /** @var TestCase $this */
+    $this->get('/profile/edit')->assertRedirect('/login');
+});

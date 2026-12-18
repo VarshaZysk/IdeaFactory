@@ -7,9 +7,8 @@ import react from '@vitejs/plugin-react';
 export default defineConfig({
     plugins: [
         laravel({
-            // app.js: Alpine, for the Blade pages (login, register, profile).
-            // inertia.jsx: React + Inertia, for the ideas pages.
-            input: ['resources/css/app.css', 'resources/js/app.js', 'resources/js/inertia.jsx'],
+            // inertia.jsx: React + Inertia, for every page.
+            input: ['resources/css/app.css', 'resources/js/inertia.jsx'],
             refresh: true,
             fonts: [
                 bunny('Instrument Sans', {

@@ -105,7 +105,8 @@ function Bell({ reminders }) {
 }
 
 export default function Nav() {
-    const { auth, reminders } = usePage().props;
+    // Error pages for unknown URLs skip the middleware, so these props can be missing.
+    const { auth = null, reminders = null } = usePage().props;
 
     return (
         <nav className="app-header sticky top-0 z-40 border-b border-border/70 bg-background text-foreground backdrop-blur dark:bg-background/80">
@@ -122,24 +123,23 @@ export default function Nav() {
 
                     {! auth && (
                         <>
-                            <a href="/login" className="btn btn-ghost btn-sm">Login</a>
-                            <a href="/register" className="btn btn-sm">Get started</a>
+                            <Link href="/login" className="btn btn-ghost btn-sm">Login</Link>
+                            <Link href="/register" className="btn btn-sm">Get started</Link>
                         </>
                     )}
 
-                    {auth && (
+                    {auth && reminders && (
                         <>
                             <Link href="/ideas" className="btn btn-ghost btn-sm hidden sm:inline-flex">My ideas</Link>
 
                             <Bell reminders={reminders} />
 
-                            {/* The profile page is still a Blade page, so this is a normal link. */}
-                            <a href="/profile/edit" className="flex items-center gap-2 rounded-xl px-2 py-1 text-sm font-medium transition hover:bg-card-hover">
+                            <Link href="/profile/edit" className="flex items-center gap-2 rounded-xl px-2 py-1 text-sm font-medium transition hover:bg-card-hover">
                                 <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/15 text-sm font-semibold text-primary">
                                     {auth.user.name.charAt(0).toUpperCase()}
                                 </span>
                                 <span className="hidden sm:inline">{auth.user.name}</span>
-                            </a>
+                            </Link>
 
                             <button type="button" onClick={() => router.post('/logout')} className="btn btn-outlined btn-sm">
                                 Logout

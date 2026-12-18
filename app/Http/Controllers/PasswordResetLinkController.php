@@ -4,7 +4,8 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Password;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 
 /**
  * Step 1 of "Forgot password": the user types their email,
@@ -12,9 +13,9 @@ use Illuminate\View\View;
  */
 class PasswordResetLinkController extends Controller
 {
-    public function create(): View
+    public function create(): Response
     {
-        return view('auth.forgot-password');
+        return Inertia::render('Auth/ForgotPassword');
     }
 
     public function store(Request $request)
